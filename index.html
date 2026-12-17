@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ENCRYPTION</title>
+<style>
+  :root{
+    --bg:#000;
+    --fg:#fff;
+    --dim:#8a8a8a;
+    --line:#3a3a3a;
+    --panel:#050505;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg)}
+  body{
+    font-family:"Courier New",Courier,ui-monospace,Menlo,Consolas,monospace;
+    font-size:15px;line-height:1.5;min-height:100vh;
+  }
+  #rain{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.22;pointer-events:none}
+  main{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:28px 18px 60px}
+  h1{
+    font-size:clamp(28px,8vw,56px);margin:0 0 4px;letter-spacing:.12em;font-weight:700;
+    text-shadow:0 0 12px rgba(255,255,255,.55);
+  }
+  .sub{color:var(--dim);margin:0 0 26px}
+  .cursor::after{content:"_";animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  .tabs{display:flex;border:1px solid var(--fg);margin-bottom:18px}
+  .tabs button{
+    flex:1;background:var(--bg);color:var(--fg);border:0;padding:12px;cursor:pointer;
+    font:inherit;font-weight:700;letter-spacing:.1em;
+  }
+  .tabs button+button{border-left:1px solid var(--fg)}
+  .tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+  button:focus-visible,textarea:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+
+  section[hidden]{display:none}
+  label{display:block;margin:16px 0 6px;color:var(--dim)}
+  textarea,input[type=password]{
+    width:100%;background:var(--panel);color:var(--fg);border:1px solid var(--line);
+    padding:12px;font:inherit;resize:vertical;border-radius:0;
+  }
+  textarea{min-height:130px}
+  textarea:focus,input:focus{border-color:var(--fg)}
+  .out{
+    min-height:130px;word-break:break-all;white-space:pre-wrap;letter-spacing:.06em;
+    border:1px solid var(--line);padding:12px;background:var(--panel);
+  }
+
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+  .btn{
+    background:var(--bg);color:var(--fg);border:1px solid var(--fg);padding:10px 16px;
+    font:inherit;font-weight:700;letter-spacing:.08em;cursor:pointer;border-radius:0;
+  }
+  .btn:hover{background:var(--fg);color:var(--bg)}
+  .btn.main{background:var(--fg);color:var(--bg)}
+  .btn.main:hover{background:var(--bg);color:var(--fg)}
+  .status{min-height:1.5em;margin-top:10px;color:var(--dim)}
+  .status.err{color:var(--fg);border-left:3px solid var(--fg);padding-left:10px}
+
+  [hidden]{display:none !important}
+  .box{margin-top:30px;border:1px solid var(--line);padding:16px;background:var(--panel)}
+  .box h2{font-size:15px;letter-spacing:.12em;margin:0 0 8px}
+  .note{color:var(--dim);margin:0 0 12px;font-size:14px}
+  input[type=file]{width:100%;color:var(--dim);font:inherit;padding:6px 0}
+  input[type=file]::file-selector-button{
+    background:var(--bg);color:var(--fg);border:1px solid var(--fg);padding:8px 14px;margin-right:12px;
+    font:inherit;font-weight:700;letter-spacing:.08em;cursor:pointer;border-radius:0;
+  }
+  input[type=file]::file-selector-button:hover{background:var(--fg);color:var(--bg)}
+  a.btn{display:inline-block;text-decoration:none}
+  #imgPrev{display:block;max-width:100%;max-height:340px;margin-top:14px;border:1px solid var(--fg);image-rendering:pixelated}
+
+  footer{
+    margin-top:44px;padding-top:14px;border-top:1px solid var(--line);
+    color:var(--dim);font-size:14px;
+  }
+  footer a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--fg);font-weight:700}
+  footer a:hover{background:var(--fg);color:var(--bg)}
+  footer p{margin:6px 0}
+  @media (prefers-reduced-motion:reduce){.cursor::after{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<main>
+  <h1 class="cursor">ENCRYPTION</h1>
+  <p class="sub">Text in. Zeros and ones out. Send it. Your friend decodes it here.</p>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabEnc" aria-selected="true" aria-controls="encPanel">ENCODE</button>
+    <button role="tab" id="tabDec" aria-selected="false" aria-controls="decPanel">DECODE</button>
+  </div>
+
+  <section id="encPanel" role="tabpanel" aria-labelledby="tabEnc">
+    <label for="plain">Your message</label>
+    <textarea id="plain" placeholder="Type your secret message here"></textarea>
+
+    <label for="keyEnc">Secret key (optional). Your friend needs the same key to read it.</label>
+    <input type="password" id="keyEnc" autocomplete="off" placeholder="Leave empty for no key">
+
+    <div class="row">
+      <button class="btn main" id="encBtn">ENCODE</button>
+      <button class="btn" id="clearEnc">CLEAR</button>
+    </div>
+
+    <label>Encoded message (0 and 1)</label>
+    <div class="out" id="encOut"></div>
+    <div class="row">
+      <button class="btn" id="copyEnc">COPY</button>
+      <button class="btn" id="dlEnc">DOWNLOAD .TXT</button>
+    </div>
+    <div class="status" id="encStatus" role="status"></div>
+
+    <div class="box">
+      <h2>HIDE IT IN AN IMAGE</h2>
+      <p class="note">Uses the message and key above. Pick any picture to hide it in, or leave it empty and a noise image is made for you. Send the PNG as a file or document, not as a photo, because chat apps compress photos and destroy the hidden message.</p>
+      <input type="file" id="imgIn" accept="image/*">
+      <div class="row">
+        <button class="btn main" id="imgBtn">CREATE IMAGE</button>
+        <a class="btn" id="imgDl" download="encryption.png" hidden>DOWNLOAD PNG</a>
+      </div>
+      <img id="imgPrev" alt="Image with the hidden message" hidden>
+      <div class="status" id="imgStatus" role="status"></div>
+    </div>
+  </section>
+
+  <section id="decPanel" role="tabpanel" aria-labelledby="tabDec" hidden>
+    <label for="bin">Paste the 0 and 1 message</label>
+    <textarea id="bin" placeholder="0100100001101001"></textarea>
+
+    <label for="keyDec">Secret key (only if your friend used one)</label>
+    <input type="password" id="keyDec" autocomplete="off" placeholder="Leave empty if there is no key">
+
+    <div class="row">
+      <button class="btn main" id="decBtn">DECODE</button>
+      <button class="btn" id="clearDec">CLEAR</button>
+    </div>
+
+    <label>Decoded message</label>
+    <div class="out" id="decOut"></div>
+    <div class="row">
+      <button class="btn" id="copyDec">COPY</button>
+    </div>
+    <div class="status" id="decStatus" role="status"></div>
+
+    <div class="box">
+      <h2>READ FROM AN IMAGE</h2>
+      <p class="note">Choose the original PNG your friend sent. Use the key above if one was set. Screenshots and compressed copies will not work.</p>
+      <input type="file" id="imgRead" accept="image/*">
+      <div class="row">
+        <button class="btn main" id="readBtn">EXTRACT MESSAGE</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Everything runs inside this one file. Nothing is sent to a server and nothing is saved.</p>
+    <p>Instagram: <a href="https://www.instagram.com/mestornes" target="_blank" rel="noopener noreferrer">@mestornes</a></p>
+  </footer>
+</main>
+
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+
+  /* ---------- tabs ---------- */
+  function showTab(isEnc){
+    $("encPanel").hidden = !isEnc; $("decPanel").hidden = isEnc;
+    $("tabEnc").setAttribute("aria-selected", isEnc);
+    $("tabDec").setAttribute("aria-selected", !isEnc);
+  }
+  $("tabEnc").onclick = function(){showTab(true)};
+  $("tabDec").onclick = function(){showTab(false)};
+
+  /* ---------- core ---------- */
+  var enc = new TextEncoder();
+
+  function applyKey(bytes, key){
+    if(!key) return bytes;
+    var k = enc.encode(key), out = new Uint8Array(bytes.length);
+    for(var i=0;i<bytes.length;i++){
+      out[i] = bytes[i] ^ k[i % k.length] ^ ((i * 31 + k.length) & 255);
+    }
+    return out;
+  }
+  function toBinary(bytes){
+    var s = "";
+    for(var i=0;i<bytes.length;i++) s += bytes[i].toString(2).padStart(8,"0");
+    return s;
+  }
+  function fromBinary(str){
+    var bits = str.replace(/[^01]/g,"");
+    if(!bits.length) throw new Error("Nothing to decode. Paste a message made of 0 and 1.");
+    if(bits.length % 8 !== 0) throw new Error("The message is incomplete or damaged. The bit count must be a multiple of 8.");
+    var bytes = new Uint8Array(bits.length/8);
+    for(var i=0;i<bytes.length;i++) bytes[i] = parseInt(bits.substr(i*8,8),2);
+    return bytes;
+  }
+  function setStatus(el,msg,err){ el.textContent = msg; el.className = "status" + (err?" err":""); }
+
+  /* ---------- copy ---------- */
+  function copyText(text, btn){
+    var label = btn.textContent;
+    function done(){ btn.textContent = "COPIED"; setTimeout(function(){ btn.textContent = label; }, 1200); }
+    function fallback(){
+      var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+      ta.select(); try{ document.execCommand("copy"); done(); }catch(e){} document.body.removeChild(ta);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+  }
+
+  /* ---------- encode ---------- */
+  var lastEnc = "", lastDec = "";
+  $("encBtn").onclick = function(){
+    var text = $("plain").value;
+    if(!text){ setStatus($("encStatus"), "Type a message first.", true); return; }
+    var bytes = applyKey(enc.encode(text), $("keyEnc").value);
+    lastEnc = toBinary(bytes);
+    $("encOut").textContent = lastEnc;
+    setStatus($("encStatus"), bytes.length + " bytes, " + (bytes.length*8) + " bits." + ($("keyEnc").value ? " Key applied." : ""));
+  };
+  $("clearEnc").onclick = function(){
+    $("plain").value=""; $("keyEnc").value=""; $("encOut").textContent=""; lastEnc=""; setStatus($("encStatus"),"");
+  };
+  $("copyEnc").onclick = function(){ if(lastEnc) copyText(lastEnc, this); };
+  $("dlEnc").onclick = function(){
+    if(!lastEnc) return;
+    var blob = new Blob([lastEnc], {type:"text/plain"});
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "message.txt";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 500);
+  };
+
+  /* ---------- decode ---------- */
+  $("decBtn").onclick = function(){
+    try{
+      var bytes = applyKey(fromBinary($("bin").value), $("keyDec").value);
+      var text = new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+      lastDec = text;
+      $("decOut").textContent = text;
+      setStatus($("decStatus"), "Decoded " + bytes.length + " bytes.");
+    }catch(e){
+      $("decOut").textContent = ""; lastDec = "";
+      var msg = e instanceof TypeError
+        ? "The bits do not make readable text. The key is probably wrong or missing."
+        : e.message;
+      setStatus($("decStatus"), msg, true);
+    }
+  };
+  $("clearDec").onclick = function(){
+    $("bin").value=""; $("keyDec").value=""; $("decOut").textContent=""; lastDec=""; setStatus($("decStatus"),"");
+  };
+  $("copyDec").onclick = function(){ if(lastDec) copyText(lastDec, this); };
+
+  /* ---------- hide in image ---------- */
+  function loadImg(file){
+    return new Promise(function(res, rej){
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function(){ URL.revokeObjectURL(u); res(im); };
+      im.onerror = function(){ URL.revokeObjectURL(u); rej(new Error("Could not open that image.")); };
+      im.src = u;
+    });
+  }
+  var prevUrl = null;
+
+  $("imgBtn").onclick = async function(){
+    var st = $("imgStatus"), text = $("plain").value;
+    if(!text){ setStatus(st, "Type a message above first.", true); return; }
+    try{
+      var body = applyKey(enc.encode(text), $("keyEnc").value), n = body.length;
+      var payload = new Uint8Array(6 + n);
+      payload[0] = 0x42; payload[1] = 0x43;
+      payload[2] = (n >>> 24) & 255; payload[3] = (n >>> 16) & 255; payload[4] = (n >>> 8) & 255; payload[5] = n & 255;
+      payload.set(body, 6);
+      var need = payload.length * 8, w, h, im = null, f = $("imgIn").files[0];
+      if(f){
+        im = await loadImg(f);
+        var sc = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+        w = Math.max(1, Math.round(im.naturalWidth * sc));
+        h = Math.max(1, Math.round(im.naturalHeight * sc));
+        if(w * h * 3 < need) throw new Error("This image is too small for your message. Pick a bigger image or leave it empty.");
+      } else {
+        w = h = Math.max(256, Math.ceil(Math.sqrt(need / 3)) + 1);
+      }
+      var cv2 = document.createElement("canvas"); cv2.width = w; cv2.height = h;
+      var c2 = cv2.getContext("2d");
+      c2.fillStyle = "#000"; c2.fillRect(0, 0, w, h);
+      if(im) c2.drawImage(im, 0, 0, w, h);
+      var d = c2.getImageData(0, 0, w, h), px = d.data, i;
+      if(!im){
+        for(i = 0; i < px.length; i += 4){
+          var v = (Math.random() * 256) | 0;
+          px[i] = v; px[i+1] = v; px[i+2] = v; px[i+3] = 255;
+        }
+      }
+      for(i = 0; i < need; i++){
+        var bit = (payload[i >> 3] >> (7 - (i & 7))) & 1;
+        var pos = ((i / 3) | 0) * 4 + (i % 3);
+        px[pos] = (px[pos] & 254) | bit;
+      }
+      c2.putImageData(d, 0, 0);
+      var blob = await new Promise(function(r){ cv2.toBlob(r, "image/png"); });
+      if(!blob) throw new Error("Could not create the image.");
+      if(prevUrl) URL.revokeObjectURL(prevUrl);
+      prevUrl = URL.createObjectURL(blob);
+      $("imgPrev").src = prevUrl; $("imgPrev").hidden = false;
+      $("imgDl").href = prevUrl; $("imgDl").hidden = false;
+      setStatus(st, "Done. " + w + " x " + h + " PNG with " + n + " hidden bytes." + ($("keyEnc").value ? " Key applied." : ""));
+    }catch(e){
+      setStatus(st, e.message, true);
+    }
+  };
+
+  $("readBtn").onclick = async function(){
+    var st = $("decStatus"), f = $("imgRead").files[0];
+    if(!f){ setStatus(st, "Choose an image first.", true); return; }
+    try{
+      var im = await loadImg(f), w = im.naturalWidth, h = im.naturalHeight;
+      var cv2 = document.createElement("canvas"); cv2.width = w; cv2.height = h;
+      var c2 = cv2.getContext("2d"); c2.drawImage(im, 0, 0);
+      var px = c2.getImageData(0, 0, w, h).data, cap = w * h * 3;
+      var bitAt = function(i){ return px[((i / 3) | 0) * 4 + (i % 3)] & 1; };
+      var byteAt = function(k){ var v = 0; for(var b = 0; b < 8; b++) v = (v << 1) | bitAt(k * 8 + b); return v; };
+      var none = "No hidden message found. Use the original PNG file, not a screenshot or a compressed copy.";
+      if(cap < 48 || byteAt(0) !== 0x42 || byteAt(1) !== 0x43) throw new Error(none);
+      var n = ((byteAt(2) << 24) | (byteAt(3) << 16) | (byteAt(4) << 8) | byteAt(5)) >>> 0;
+      if((6 + n) * 8 > cap) throw new Error(none);
+      var bytes = new Uint8Array(n);
+      for(var k = 0; k < n; k++) bytes[k] = byteAt(6 + k);
+      bytes = applyKey(bytes, $("keyDec").value);
+      var text = new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+      lastDec = text;
+      $("decOut").textContent = text;
+      setStatus(st, "Read " + n + " bytes from the image.");
+    }catch(e){
+      $("decOut").textContent = ""; lastDec = "";
+      setStatus(st, e instanceof TypeError ? "The hidden bits do not make readable text. The key is probably wrong or missing." : e.message, true);
+    }
+  };
+
+  /* ---------- falling 0 and 1 background ---------- */
+  var cv = $("rain"), ctx = cv.getContext("2d"), cols, drops, size = 16;
+  function resize(){
+    cv.width = innerWidth; cv.height = innerHeight;
+    cols = Math.ceil(cv.width / size);
+    drops = []; for(var i=0;i<cols;i++) drops.push(Math.random() * cv.height / size);
+  }
+  function draw(){
+    ctx.fillStyle = "rgba(0,0,0,.12)"; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.fillStyle = "#fff"; ctx.font = size + "px monospace";
+    for(var i=0;i<cols;i++){
+      ctx.fillText(Math.random() < .5 ? "0" : "1", i*size, drops[i]*size);
+      if(drops[i]*size > cv.height && Math.random() > .975) drops[i] = 0;
+      drops[i]++;
+    }
+  }
+  resize(); addEventListener("resize", resize);
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){ for(var s=0;s<60;s++) draw(); }
+  else { setInterval(draw, 60); }
+})();
+</script>
+</body>
+</html>
